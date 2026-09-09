@@ -8,7 +8,7 @@ All cities on a given night are read from THE SAME granule, so moonlight,
 atmosphere and viewing geometry are shared and the target/control ratio is
 meaningful.
 """
-import sys, os, json, math, argparse, datetime as dt
+import sys, os, re, json, math, argparse, datetime as dt
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lib"))
 import numpy as np
 from osgeo import gdal
@@ -19,35 +19,71 @@ gdal.UseExceptions()
 P = paths.project("02-grid")
 
 
-def pick_granule(date):
-    """The single granule with the largest overlap of the study region."""
+def pick_orbit(date):
+    """Best ORBIT for the night, not best single granule.
+
+    Control cities sit at the geographic extremes (Accra -1.6E, Yaounde 11.5E)
+    and one ~5-minute granule rarely reaches both them and Nigeria: at a single
+    granule the controls appeared on only 44-67% of nights, which destroys the
+    reference.
+
+    Granules within ONE orbit are consecutive and ~90 s apart, so moonlight,
+    atmosphere and geometry are effectively identical across them -- combining
+    them is safe. What is NOT safe is mixing orbits ~100 minutes apart, which
+    leaves a visible brightness seam. So: group by orbit id (b##### in the
+    filename) and take the orbit that reaches the most cities.
+    """
     cands = viirs.covering(REGION, date, time_window=(0, 3))
     if not cands:
         return None
-    def overlap(b):
-        return (max(0, min(b[2], REGION[2]) - max(b[0], REGION[0])) *
-                max(0, min(b[3], REGION[3]) - max(b[1], REGION[1])))
-    cands.sort(key=lambda kb: overlap(kb[1]), reverse=True)
-    key, b = cands[0]
-    covered = overlap(b) / ((REGION[2]-REGION[0]) * (REGION[3]-REGION[1]))
-    return key, b, covered
+    orbits = {}
+    for key, b in cands:
+        m = re.search(r"_b(\d+)_", key)
+        if m:
+            orbits.setdefault(m.group(1), []).append((key, b))
+
+    def reach(granules):
+        hit = set()
+        for name, lon, lat, rkm, role in ALL:
+            for key, b in granules:
+                if b[0] <= lon <= b[2] and b[1] <= lat <= b[3]:
+                    hit.add(name); break
+        return hit
+
+    best = max(orbits.items(), key=lambda kv: len(reach(kv[1])))
+    orbit_id, granules = best
+    return orbit_id, granules, reach(granules)
 
 
 def sample(date, flare_ceiling=250.0):
-    got = pick_granule(date)
+    got = pick_orbit(date)
     if not got:
         return None
-    key, b, covered = got
-    ds = gdal.Open("/vsicurl/" + viirs.BUCKET + key)
-    gt = ds.GetGeoTransform()
-    band = ds.GetRasterBand(1)
-    nodata = band.GetNoDataValue()
+    orbit_id, granules, reachable = got
 
-    rec = {"date": date, "granule": os.path.basename(key),
-           "utc": viirs.utc_hhmm(key), "region_covered": round(covered, 3),
-           "cities": {}}
+    # open each granule in the chosen orbit once
+    opened = []
+    for key, b in granules:
+        try:
+            ds = gdal.Open("/vsicurl/" + viirs.BUCKET + key)
+            opened.append((key, b, ds, ds.GetGeoTransform(), ds.GetRasterBand(1)))
+        except Exception:
+            continue
+    if not opened:
+        return None
+
+    rec = {"date": date, "orbit": orbit_id,
+           "granules": [os.path.basename(k) for k, *_ in opened],
+           "utc": viirs.utc_hhmm(opened[0][0]),
+           "n_reachable": len(reachable), "cities": {}}
 
     for name, lon, lat, rkm, role in ALL:
+        hit = next(((k, b, ds, gt, band) for k, b, ds, gt, band in opened
+                    if b[0] <= lon <= b[2] and b[1] <= lat <= b[3]), None)
+        if hit is None:
+            continue
+        key, b, ds, gt, band = hit
+        nodata = band.GetNoDataValue()
         dlat = rkm / 111.0
         dlon = rkm / (111.0 * math.cos(math.radians(lat)))
         x0 = int((lon - dlon - gt[0]) / gt[1]); x1 = int((lon + dlon - gt[0]) / gt[1])
@@ -70,13 +106,14 @@ def sample(date, flare_ceiling=250.0):
         # blackout is invisible at flare-adjacent sites
         vf = v[v < flare_ceiling]
         rec["cities"][name] = {
-            "role": role, "n_px": int(v.size),
+            "role": role, "n_px": int(v.size), "granule_utc": viirs.utc_hhmm(key),
             "sum": round(float(np.nansum(vf)), 2),
             "mean": round(float(np.nanmean(vf)), 4),
             "p90": round(float(np.nanpercentile(vf, 90)), 3) if vf.size else None,
             "flare_px": int((v >= flare_ceiling).sum()),
         }
-    ds = None
+    for *_, ds, _g, _b in opened:
+        ds = None
     return rec
 
 
@@ -102,9 +139,9 @@ if __name__ == "__main__":
                     r = sample(s)
                     if r:
                         fh.write(json.dumps(r) + "\n"); fh.flush()
-                        n = len(r["cities"]); lag = r["cities"].get("Lagos", {})
-                        print(f"  {s}  t{r['utc']}  cov={r['region_covered']:.2f}  "
-                              f"{n} cities  Lagos sum={lag.get('sum','-')}", flush=True)
+                        n = len(r["cities"])
+                        print(f"  {s}  orbit b{r['orbit']}  {len(r['granules'])} granules  "
+                              f"{n}/15 cities", flush=True)
                     else:
                         print(f"  {s}  no granule", flush=True)
                 except Exception as e:
