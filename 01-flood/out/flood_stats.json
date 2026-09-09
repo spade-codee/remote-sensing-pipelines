@@ -1,0 +1,20 @@
+{
+  "2022-09-19": {
+    "threshold_db": -11.6,
+    "bimodal_tiles": 29,
+    "flood_km2": 107.1,
+    "permanent_water_km2": 81.8
+  },
+  "2022-10-13": {
+    "threshold_db": -12.99,
+    "bimodal_tiles": 29,
+    "flood_km2": 228.4,
+    "permanent_water_km2": 81.8
+  },
+  "2022-10-25": {
+    "threshold_db": -12.46,
+    "bimodal_tiles": 32,
+    "flood_km2": 161.8,
+    "permanent_water_km2": 81.8
+  }
+}

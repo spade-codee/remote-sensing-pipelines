@@ -1,0 +1,32 @@
+{
+  "tile": "105",
+  "confidence_threshold": 0.737,
+  "precision": "90%",
+  "buildings_in_aoi": 115931,
+  "source": "Google Open Buildings v3 (points)",
+  "metric": "distance from building centroid to nearest detected flood pixel",
+  "caveat": "SAR low-backscatter flood mapping is structurally blind to flooding INSIDE settlements: walls produce double-bounce and built-up areas measure ~3.7 dB BRIGHTER than surroundings here (-5.4 vs -9.1 dB baseline). The in-flood count is therefore a lower bound that should not be read as an exposure figure; the proximity bands are the defensible metric.",
+  "dates": {
+    "2022-09-19": {
+      "within_0m": 25,
+      "within_100m": 1231,
+      "within_250m": 5366,
+      "within_500m": 12960,
+      "pct_within_500m": 11.18
+    },
+    "2022-10-13": {
+      "within_0m": 197,
+      "within_100m": 2812,
+      "within_250m": 9962,
+      "within_500m": 21773,
+      "pct_within_500m": 18.78
+    },
+    "2022-10-25": {
+      "within_0m": 63,
+      "within_100m": 2116,
+      "within_250m": 8576,
+      "within_500m": 19866,
+      "pct_within_500m": 17.14
+    }
+  }
+}

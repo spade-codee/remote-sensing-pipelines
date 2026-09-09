@@ -1,0 +1,18 @@
+# Heavy data lives on the external volume (see lib/paths.py / env.sh),
+# but guard against it ever landing here.
+work/
+frames/
+cache/
+_data/
+*.tif
+*.tiff
+*.gpkg
+*.csv.gz
+*.mp4
+*.mov
+
+# keep small deliverables: out/*.json and out/*.jpg ARE tracked
+__pycache__/
+*.pyc
+.DS_Store
+._*
