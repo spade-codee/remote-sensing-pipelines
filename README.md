@@ -38,8 +38,11 @@ Three findings that came from distrusting a number rather than reporting it:
   bands are reported instead.
 - **Flooded-vegetation detection is confounded by phenology.** High ground that
   never flooded still rose +2.13 dB between a dry-season baseline and October,
-  purely from wet-season biomass. Rise-detection needs a *phenology-matched*
-  baseline, so one was built from Sep–Oct of non-flood years.
+  purely from wet-season biomass. A phenology-matched baseline (Sep–Oct of
+  non-flood years) drops that offset to +0.44 dB and the threshold from +6.28 to
+  +3.65 dB — and still detects nothing. A *controlled* negative: the floodplain
+  is herbaceous, not woody, so the open-water extents are the total, not a
+  lower bound.
 
 ## 02 — National grid collapse from space
 **Nigeria · VIIRS/Black Marble nightlights** → *in progress*

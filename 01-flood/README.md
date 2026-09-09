@@ -148,6 +148,29 @@ Thresholds are self-calibrated the same way as the Otsu step: the change
 distribution over high ground is the null, and the cutoff is its
 median + 2.5·MAD-σ. Nothing is hardcoded.
 
+### Result: a controlled negative
+
+Switching to the phenology-matched baseline did exactly what it should — and
+the answer did not change:
+
+| | Dry baseline | Phenology-matched |
+|---|---:|---:|
+| Null offset µ (high ground) | +2.15 dB | **+0.44 dB** |
+| Derived threshold | +6.28 dB | **+3.65 dB** |
+| Flooded vegetation | 0.1 km² | **0.1 km²** |
+
+The seasonal offset collapses to near zero, confirming phenology was the
+confound and that it is now removed. The threshold falls to +3.65 dB — inside
+the range where trunk-water double bounce actually appears — so the test is now
+*sensitive* rather than merely strict. It still detects nothing.
+
+**So this is a controlled negative, not a null finding.** Flooded vegetation is
+genuinely negligible at this site because the confluence floodplain is
+herbaceous savanna and farmland; submerged grass and crops scatter like open
+water. The practical consequence is that **the open-water extents in the table
+above are the total flood extent, not a lower bound** — the step-2 numbers
+stand on their own.
+
 ## Run
 
 ```bash
