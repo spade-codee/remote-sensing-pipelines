@@ -10,7 +10,7 @@ The trade: these are RAW radiance. No lunar correction, no cloud mask. Both
 have to be handled downstream rather than assumed away -- see 02-grid/README.
 """
 from __future__ import annotations
-import re, os, math
+import re, os, math, time
 import requests
 from osgeo import gdal
 
@@ -21,13 +21,30 @@ _session = requests.Session()
 CREATE_OPTS = ["COMPRESS=DEFLATE", "PREDICTOR=2", "TILED=YES", "BIGTIFF=IF_SAFER"]
 
 
+def _get(params, retries=5):
+    """S3 listing with backoff. A transient connection drop once killed 91
+    consecutive nights of sampling because there was no retry here."""
+    delay, last = 2.0, None
+    for i in range(retries):
+        try:
+            r = _session.get(BUCKET, params=params, timeout=90)
+            r.raise_for_status()
+            return r
+        except Exception as e:
+            last = e
+            if i == retries - 1:
+                break
+            time.sleep(delay); delay = min(delay * 2, 30.0)
+    raise RuntimeError(f"S3 list failed after {retries} attempts: {last}")
+
+
 def _list(prefix, max_keys=1000):
     keys, token = [], None
     while True:
         p = {"list-type": "2", "prefix": prefix, "max-keys": str(max_keys)}
         if token:
             p["continuation-token"] = token
-        r = _session.get(BUCKET, params=p, timeout=90); r.raise_for_status()
+        r = _get(p)
         keys += re.findall(r"<Key>([^<]+)</Key>", r.text)
         m = re.search(r"<NextContinuationToken>([^<]+)</", r.text)
         if not m or "<IsTruncated>true</IsTruncated>" not in r.text:
@@ -42,9 +59,23 @@ def granules(date: str, product="SVDNB"):
     return _list(f"npp_{y}{m}/{product}_npp_d{y}{m}{d}")
 
 
+def open_granule(key, retries=4):
+    """gdal.Open with backoff -- /vsicurl/ raises on transient network errors."""
+    delay, last = 2.0, None
+    for i in range(retries):
+        try:
+            return gdal.Open("/vsicurl/" + BUCKET + key)
+        except Exception as e:
+            last = e
+            if i == retries - 1:
+                break
+            time.sleep(delay); delay = min(delay * 2, 20.0)
+    raise RuntimeError(f"open failed after {retries}: {last}")
+
+
 def bounds(key):
     """(xmin, ymin, xmax, ymax) of a granule, from its header only."""
-    ds = gdal.Open("/vsicurl/" + BUCKET + key)
+    ds = open_granule(key)
     gt = ds.GetGeoTransform()
     x0, y1 = gt[0], gt[3]
     x1 = x0 + gt[1] * ds.RasterXSize

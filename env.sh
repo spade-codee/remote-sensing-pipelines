@@ -14,6 +14,8 @@ export QT_QPA_PLATFORM=offscreen                  # headless rendering
 # cloud-native raster tuning: never pull a whole scene
 export GDAL_DISABLE_READDIR_ON_OPEN=EMPTY_DIR
 export CPL_VSIL_CURL_ALLOWED_EXTENSIONS=.tif,.tiff,.jp2,.vrt
+export GDAL_HTTP_MAX_RETRY=5
+export GDAL_HTTP_RETRY_DELAY=3
 export GDAL_HTTP_MULTIPLEX=YES
 export GDAL_HTTP_VERSION=2
 export VSI_CACHE=TRUE
