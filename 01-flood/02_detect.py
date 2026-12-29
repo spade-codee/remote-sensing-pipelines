@@ -42,24 +42,6 @@ def write_like(path, arr, ref_ds, dtype=gdal.GDT_Byte, nodata=None):
     return path
 
 
-def hand_lite(dem, water_mask, max_m=15.0):
-    """Height above nearest drainage, approximated.
-
-    True HAND needs flow routing. Here the permanent-water network IS the
-    drainage, so for each pixel we take the elevation of the nearest permanent
-    water cell (exact Euclidean, via distance transform) and subtract. Flat
-    floodplain -> small values; hillsides -> large. Good enough to kill radar
-    shadow, and honest about what it is.
-    """
-    from scipy import ndimage
-    if water_mask.sum() == 0:
-        return np.zeros_like(dem, bool), None
-    _, idx = ndimage.distance_transform_edt(~water_mask, return_indices=True)
-    drain_elev = dem[idx[0], idx[1]]
-    hand = dem - drain_elev
-    return (hand <= max_m), hand
-
-
 def main():
     dry_files = sorted(glob.glob(os.path.join(P["work"], "dry", "*_vv.tif")))
     fl_files  = sorted(glob.glob(os.path.join(P["work"], "flood", "*_vv.tif")))
@@ -80,7 +62,7 @@ def main():
     gsw, _ = read(os.path.join(AUX, "gsw_occurrence.tif"))
     dem, _ = read(os.path.join(AUX, "dem.tif"))
     permanent = np.nan_to_num(gsw, nan=0) > 50
-    terrain_ok, hand = hand_lite(dem, permanent, max_m=15.0)
+    terrain_ok, hand = F.hand_lite(dem, permanent, max_m=15.0)
     print(f"  permanent water: {permanent.sum()*PIX_KM2:.1f} km^2")
     print(f"  terrain-plausible (HAND<=15m): {terrain_ok.mean()*100:.0f}% of AOI")
 

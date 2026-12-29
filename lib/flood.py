@@ -80,11 +80,37 @@ def tiled_otsu(db: np.ndarray, tile: int = 256, min_sep: float = 1.5,
                 continue
             t, _ = otsu(v)
             if np.isfinite(t) and plausible[0] <= t <= plausible[1]:
-                cand.append((dark, t))
+                cand.append(t)
     if not cand:
         return np.nan, 0, []
-    keep = [t for _, t in cand[:max_tiles]]
+    if len(cand) > max_tiles:
+        # Sample evenly. Tiles are in row order, so taking the first max_tiles
+        # would calibrate on the north of the scene only.
+        idx = np.linspace(0, len(cand) - 1, max_tiles).round().astype(int)
+        cand = [cand[i] for i in idx]
+    keep = cand
     return float(np.median(keep)), len(keep), keep
+
+
+def hand_lite(dem, water_mask, max_m=15.0):
+    """Height above nearest drainage, approximated.
+
+    True HAND needs flow routing. Here the permanent-water network IS the
+    drainage, so for each pixel we take the elevation of the nearest permanent
+    water cell (exact Euclidean, via distance transform) and subtract. Flat
+    floodplain -> small values; hillsides -> large. Good enough to kill radar
+    shadow, and honest about what it is.
+
+    Raises if there is no permanent water. An all-False mask here would delete
+    every detection downstream and report 0 km^2 as if it were a finding.
+    """
+    from scipy import ndimage
+    if not water_mask.any():
+        raise ValueError("no permanent water in the AOI, so height above "
+                         "drainage is undefined -- check the water layer")
+    _, idx = ndimage.distance_transform_edt(~water_mask, return_indices=True)
+    hand = dem - dem[idx[0], idx[1]]
+    return (hand <= max_m), hand
 
 
 def detect(flood_db, baseline_db, thresh, drop_db=3.0):
