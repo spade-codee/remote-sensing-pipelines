@@ -15,7 +15,9 @@ _session.headers["User-Agent"] = "geo-portfolio/1.0"
 
 def _rfc3339(dt: str) -> str:
     """Expand bare dates to full RFC3339. Earth Search rejects 'YYYY-MM-DD'.
-    Accepts 'A/B' ranges, open ends ('..'), and passes through full timestamps."""
+    Accepts 'A/B' ranges, open ends ('..'), and passes through full timestamps.
+    A single date means the whole day: as one instant it would only match a scene
+    acquired at exactly midnight, i.e. nothing."""
     def one(v, end=False):
         v = v.strip()
         if v in ("", "..", None):
@@ -28,6 +30,8 @@ def _rfc3339(dt: str) -> str:
     if "/" in dt:
         a, b = dt.split("/", 1)
         return f"{one(a)}/{one(b, end=True)}"
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", dt.strip()):
+        return f"{one(dt)}/{one(dt, end=True)}"
     return one(dt)
 
 

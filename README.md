@@ -75,6 +75,15 @@ interpreter needs `PYTHONPATH` rather than `PYTHONHOME` (the stdlib is laid out
 flat), and `PROJ_DATA`/`GDAL_DATA` must point inside the app bundle or every
 reprojection is silently wrong.
 
+## Tests
+
+The detection logic is tested on synthetic scenes, so it needs neither QGIS nor the imagery:
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ## Rendering for motion
 
 `lib/render.py` writes **separate PNG sequences with alpha per layer** —
